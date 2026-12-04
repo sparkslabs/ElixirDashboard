@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ELIXIR TeSS Dashboard</title>
+<style>
+  /* ---- Design tokens -------------------------------------------------- */
+  :root {
+    --bg: #0e3a54;              /* deep blue, per mock-up */
+    --card-bg: #262b33;         /* dark grey metric cards */
+    --card-border: rgba(255, 255, 255, 0.08);
+    --text: #ffffff;
+    --muted: #c3ced6;
+    --orange: #f0821e;          /* ELIXIR orange accent */
+    --orange-ink: #211305;      /* dark ink on orange (contrast-safe) */
+    --up: #7fd6a2;              /* month-on-month increase */
+    --down: #ff9e9e;            /* month-on-month decrease */
+    --line: rgba(255, 255, 255, 0.28);
+    --chart-b: #8fc1e3;         /* secondary series (past events) */
+    --bg-image: url("./elixir-nodes.png");
+    --font: "Segoe UI", system-ui, -apple-system, Arial, Helvetica, sans-serif;
+    --radius: 6px;
+    --gap: 16px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: var(--font);
+    color: var(--text);
+    background-color: var(--bg);
+  }
+
+  /* Supplied node-network art (elixir-nodes.png). The asset also contains
+     a heading/logo band at its top; the window below crops that band and
+     shows only the node network, centred-left like the mock-up. */
+  .bgart {
+    position: fixed;
+    z-index: -1;
+    left: 0;
+    top: 19vh;
+    width: min(72vw, 1040px);
+    height: 44vh;
+    overflow: hidden;
+    pointer-events: none;
+    background-image: var(--bg-image);
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 100% auto;
+  }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px 56px; }
+
+  /* ---- Masthead ------------------------------------------------------- */
+  .masthead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 28px 0 12px;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(30px, 4.2vw, 48px);
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+
+  /* ---- Date-range control -------------------------------------------- */
+  .range { position: relative; }
+  .range-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--card-bg);
+    color: var(--text);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 10px 16px;
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .range-btn:hover, .range-btn:focus-visible {
+    border-color: var(--orange);
+    outline: 2px solid transparent;
+  }
+  .range-btn:focus-visible { outline: 2px solid var(--orange); }
+  .range-btn .caret { width: 10px; height: 6px; flex: none; }
+
+  .range-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 20;
+    width: min(340px, calc(100vw - 48px));
+    background: #f7f9fa;
+    color: #1c242b;
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    border-radius: var(--radius);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    padding: 16px;
+  }
+  .range-panel[hidden] { display: none; }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  .field input, .field select {
+    font: inherit;
+    font-weight: 400;
+    padding: 7px 8px;
+    border: 1px solid #9aa7b1;
+    border-radius: 4px;
+    background: #fff;
+    color: #1c242b;
+  }
+  .range-msg {
+    margin: 0 0 12px;
+    padding: 8px 10px;
+    font-size: 13px;
+    color: #7a1c12;
+    background: #fde8e4;
+    border: 1px solid #e5b0a8;
+    border-radius: 4px;
+  }
+  .range-msg[hidden] { display: none; }
+  .range-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  .btn-primary, .btn-plain {
+    font: inherit;
+    border-radius: 4px;
+    padding: 8px 18px;
+    cursor: pointer;
+  }
+  .btn-primary {
+    background: var(--bg);
+    border: 1px solid var(--bg);
+    color: #fff;
+    font-weight: 600;
+  }
+  .btn-primary:hover, .btn-primary:focus-visible { background: #124a6c; }
+  .btn-plain { background: transparent; border: 1px solid #9aa7b1; color: #1c242b; }
+
+  /* ---- Cards ---------------------------------------------------------- */
+  .top-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(150px, 210px));
+    gap: var(--gap);
+    justify-content: end;
+    margin: 8px 0 var(--gap);
+  }
+  .row-a {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(180px, 1fr));
+    gap: var(--gap);
+    margin-bottom: var(--gap);
+  }
+  .row-b {
+    display: grid;
+    grid-template-columns: minmax(200px, 1fr) minmax(200px, 1fr) minmax(200px, 1fr);
+    gap: var(--gap);
+    margin-bottom: var(--gap);
+    align-items: stretch;
+  }
+  .extra-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: var(--gap);
+    margin-bottom: var(--gap);
+  }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 18px 20px 20px;
+    min-height: 110px;
+  }
+  .card h2 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--muted);
+    line-height: 1.3;
+  }
+  .card .value {
+    margin: 0;
+    font-size: 38px;
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .card .delta {
+    margin: 8px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .card .delta.up { color: var(--up); }
+  .card .delta.down { color: var(--down); }
+
+  .card.accent {
+    background: var(--orange);
+    border-color: transparent;
+  }
+  .card.accent h2, .card.accent .value, .card.accent .delta { color: var(--orange-ink); }
+  .card.accent .delta { font-weight: 700; opacity: 0.85; }
+
+  .card.small { min-height: 84px; padding: 14px 16px; }
+  .card.small .value { font-size: 28px; }
+
+  /* ---- States ---------------------------------------------------------- */
+  .banner {
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    font-size: 16px;
+    margin-bottom: var(--gap);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+  }
+  .banner.error { border-color: #e5b0a8; }
+  .banner .hint { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; }
+  .asof {
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* ---- Charts ---------------------------------------------------------- */
+  .charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--gap);
+  }
+  figure {
+    margin: 0;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 14px 16px 10px;
+  }
+  figcaption { font-size: 15px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart-empty { color: var(--muted); font-size: 14px; padding: 24px 4px; }
+
+  footer {
+    margin-top: 32px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* ---- Responsive ------------------------------------------------------ */
+  @media (max-width: 980px) {
+    .row-a { grid-template-columns: repeat(2, 1fr); }
+    .charts { grid-template-columns: 1fr; }
+    .extra-cards { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 620px) {
+    .masthead { flex-direction: column; align-items: flex-start; }
+    .top-cards { justify-content: start; }
+    .row-a, .row-b { grid-template-columns: 1fr; }
+    .card .value { font-size: 32px; }
+    .bgart { top: 30vh; width: 100vw; height: 34vh; }
+  }
+</style>
+</head>
+<body>
+<div class="bgart" aria-hidden="true"></div>
+<div class="wrap">
+  <header class="masthead">
+    <h1>ELIXIR TeSS Dashboard</h1>
+
+    <div class="range">
+      <button type="button" class="range-btn" id="rangeBtn"
+              aria-expanded="false" aria-controls="rangePanel">
+        <span id="rangeLabel">Select range…</span>
+        <svg class="caret" viewBox="0 0 10 6" aria-hidden="true">
+          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        </svg>
+      </button>
+      <div class="range-panel" id="rangePanel" hidden>
+        <label class="field" for="preset">Preset
+          <select id="preset">
+            <option value="all">All available dates</option>
+            <option value="ytd" selected>This year to date</option>
+            <option value="12m">Last 12 months</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <label class="field" for="startDate">Start date
+          <input type="date" id="startDate">
+        </label>
+        <label class="field" for="endDate">End date
+          <input type="date" id="endDate">
+        </label>
+        <p class="range-msg" id="rangeMsg" role="alert" hidden></p>
+        <div class="range-actions">
+          <button type="button" class="btn-plain" id="cancelBtn">Close</button>
+          <button type="button" class="btn-primary" id="applyBtn">Apply</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="stateRoot"></div>
+
+  <div id="content">
+    <p class="asof" id="asof"></p>
+
+    <div class="top-cards">
+      <article class="card small"><h2>Nodes</h2><p class="value" id="v-nodes">—</p></article>
+      <article class="card small"><h2>Content providers</h2><p class="value" id="v-content_providers">—</p></article>
+    </div>
+
+    <section class="row-a" aria-label="Key metrics">
+      <article class="card"><h2>Accesses per month (avg)</h2><p class="value" id="v-accesses_per_month_avg">—</p></article>
+      <article class="card"><h2>Materials in last 12 months</h2><p class="value" id="v-materials_last_12_months">—</p></article>
+      <article class="card"><h2>Upcoming events</h2><p class="value" id="v-upcoming_events">—</p></article>
+      <article class="card"><h2>Learning Paths</h2><p class="value" id="v-learning_paths">—</p></article>
+    </section>
+
+    <section class="row-b" aria-label="Uptime, materials and events">
+      <article class="card accent"><h2>Uptime</h2><p class="value" id="v-uptime">—</p></article>
+      <article class="card"><h2>Materials</h2><p class="value" id="v-materials">—</p>
+        <p class="delta" id="d-materials"></p></article>
+      <article class="card"><h2>Past events</h2><p class="value" id="v-past_events">—</p>
+        <p class="delta" id="d-past_events"></p></article>
+    </section>
+
+    <section class="extra-cards" aria-label="Additional metrics">
+      <article class="card small"><h2>Events in last 12 months</h2><p class="value" id="v-events_last_12_months">—</p></article>
+      <article class="card small"><h2>% scraped content</h2><p class="value" id="v-pct_scraped_content">—</p></article>
+      <article class="card small"><h2>Users with linked ORCID</h2><p class="value" id="v-users_with_linked_orcid">—</p></article>
+      <article class="card small"><h2>Materials crediting an ORCID</h2><p class="value" id="v-materials_crediting_orcid">—</p></article>
+      <article class="card small"><h2>Events with dead links</h2><p class="value" id="v-events_with_dead_links">—</p></article>
+      <article class="card small"><h2>Materials with dead links</h2><p class="value" id="v-materials_with_dead_links">—</p></article>
+    </section>
+
+    <section class="charts" aria-label="Historical charts">
+      <figure>
+        <figcaption>Materials (snapshots in selected range)</figcaption>
+        <div class="chart" id="chart-materials"></div>
+      </figure>
+      <figure>
+        <figcaption>Past events (snapshots in selected range)</figcaption>
+        <div class="chart" id="chart-past_events"></div>
+      </figure>
+    </section>
+
+    <footer>
+      Prototype with synthetic data — the values below are generated sample
+      snapshots, not official ELIXIR TeSS statistics.
+    </footer>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Small error collector so automated checks can assert a clean load. */
+window.__dashboardErrors = [];
+window.addEventListener("error", (e) => {
+  window.__dashboardErrors.push(String(e.message || (e.error && e.error.message) || "error"));
+});
+window.addEventListener("unhandledrejection", (e) => {
+  window.__dashboardErrors.push("unhandled rejection: " + String(e.reason && e.reason.message || e.reason));
+});
+
+const $ = (id) => document.getElementById(id);
+const REQUIRED_KEYS = [
+  "date", "accesses_per_month_avg", "upcoming_events", "events_last_12_months",
+  "past_events", "materials_last_12_months", "materials", "learning_paths",
+  "content_providers", "nodes", "pct_scraped_content", "users_with_linked_orcid",
+  "materials_crediting_orcid", "uptime", "events_with_dead_links",
+  "materials_with_dead_links",
+];
+const PCT_KEYS = new Set(["uptime", "pct_scraped_content"]);
+
+let snapshots = [];      // sorted ascending by ISO date
+let applied = null;      // { start, end } ISO strings
+
+/* ---- helpers -------------------------------------------------------- */
+function fmtInt(n) {
+  return Number.isFinite(n) ? n.toLocaleString("en-US") : "—";
+}
+function fmtValue(key, value) {
+  if (value === null || value === undefined) return "—";
+  return PCT_KEYS.has(key)
+    ? Number(value).toLocaleString("en-US", { maximumFractionDigits: 1 }) + "%"
+    : fmtInt(value);
+}
+function fmtDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB",
+    { day: "numeric", month: "short", year: "numeric" });
+}
+function iso(y, m, d) {
+  return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+}
+
+/* ---- month-on-month -------------------------------------------------- */
+function baselineSnapshot(snap) {
+  const [y, m] = snap.date.split("-").map(Number);
+  const prevLast = m === 1 ? iso(y - 1, 12, 31) : iso(y, m - 1, 31);
+  let best = null;
+  for (const s of snapshots) {
+    if (s.date <= prevLast && (best === null || s.date > best.date)) best = s;
+  }
+  return best;
+}
+function mom(key, snap) {
+  const cur = snap[key];
+  if (cur === null || cur === undefined) return { text: "No value this month", cls: "" };
+  const base = baselineSnapshot(snap);
+  if (!base || base[key] === null || base[key] === undefined || base[key] === 0) {
+    return { text: "No baseline last month", cls: "" };
+  }
+  const pct = (cur - base[key]) / base[key] * 100;
+  if (pct === 0) return { text: "No change vs last month", cls: "" };
+  return pct > 0
+    ? { text: "▲ Up " + Math.abs(pct).toFixed(1) + "% vs last month", cls: "up" }
+    : { text: "▼ Down " + Math.abs(pct).toFixed(1) + "% vs last month", cls: "down" };
+}
+
+/* ---- rendering -------------------------------------------------------- */
+function renderCards(snap) {
+  for (const key of REQUIRED_KEYS) {
+    if (key === "date") continue;
+    const el = $("v-" + key);
+    if (el) el.textContent = fmtValue(key, snap[key]);
+  }
+  for (const key of ["materials", "past_events"]) {
+    const m = mom(key, snap);
+    const el = $("d-" + key);
+    el.textContent = m.text;
+    el.className = "delta" + (m.cls ? " " + m.cls : "");
+  }
+  $("asof").textContent = "Latest snapshot in selected range: " + fmtDate(snap.date);
+}
+
+function renderChart(elId, key, color, snapList) {
+  const el = $(elId);
+  el.textContent = "";
+  const pts = snapList.filter(s => s[key] !== null && s[key] !== undefined);
+  if (pts.length === 0) {
+    const p = document.createElement("p");
+    p.className = "chart-empty";
+    p.textContent = "No values in the selected range";
+    el.appendChild(p);
+    return;
+  }
+  const W = 720, H = 250, L = 70, R = 18, T = 16, B = 46;
+  const plotW = W - L - R, plotH = H - T - B;
+  const t0 = new Date(pts[0].date).getTime();
+  const t1 = new Date(pts[pts.length - 1].date).getTime();
+  const span = Math.max(t1 - t0, 1);
+  const vals = pts.map(p => p[key]);
+  let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  if (hi - lo < 1e-9) { lo = hi * 0.98; hi = hi * 1.02 || 1; }
+  const pad = (hi - lo) * 0.06;
+  lo -= pad; hi += pad;
+  const X = (s) => L + (new Date(s.date).getTime() - t0) / span * plotW;
+  const Y = (v) => T + (1 - (v - lo) / (hi - lo)) * plotH;
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label",
+    key + " over the selected date range, from " + fmtDate(pts[0].date) +
+    " to " + fmtDate(pts[pts.length - 1].date));
+
+  const add = (tag, attrs, text) => {
+    const n = document.createElementNS(svgNS, tag);
+    for (const a of Object.keys(attrs)) n.setAttribute(a, attrs[a]);
+    if (text !== undefined) n.textContent = text;
+    svg.appendChild(n);
+    return n;
+  };
+
+  // Axes
+  add("line", { x1: L, y1: T, x2: L, y2: T + plotH, stroke: "var(--line)" });
+  add("line", { x1: L, y1: T + plotH, x2: L + plotW, y2: T + plotH, stroke: "var(--line)" });
+
+  // Y ticks (4)
+  for (let i = 0; i <= 3; i++) {
+    const v = lo + (hi - lo) * i / 3;
+    const y = Y(v);
+    add("line", { x1: L - 5, y1: y, x2: L, y2: y, stroke: "var(--line)" });
+    add("text", { x: L - 9, y: y + 4, "text-anchor": "end",
+      "font-size": 12, fill: "var(--muted)" },
+      Math.round(v).toLocaleString("en-US"));
+  }
+  // X ticks: first, middle, last
+  const mid = pts[Math.floor(pts.length / 2)];
+  const tick = (s, anchor) => {
+    const x = X(s);
+    add("line", { x1: x, y1: T + plotH, x2: x, y2: T + plotH + 5, stroke: "var(--line)" });
+    add("text", { x: x, y: T + plotH + 20, "text-anchor": anchor,
+      "font-size": 12, fill: "var(--muted)" },
+      new Date(s.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" }));
+  };
+  tick(pts[0], "start");
+  if (pts.length > 1) tick(mid, "middle");
+  if (pts.length > 1) tick(pts[pts.length - 1], "end");
+  // Axis titles
+  add("text", { x: L + plotW / 2, y: H - 8, "text-anchor": "middle",
+    "font-size": 12, fill: "var(--muted)" }, "Date");
+  const yt = add("text", { x: 16, y: T + plotH / 2, "text-anchor": "middle",
+    "font-size": 12, fill: "var(--muted)" }, key === "materials" ? "Materials" : "Past events");
+  yt.setAttribute("transform", "rotate(-90 16 " + (T + plotH / 2) + ")");
+
+  // Series
+  if (pts.length === 1) {
+    add("circle", { cx: X(pts[0]), cy: Y(pts[0][key]), r: 5, fill: color });
+  } else {
+    const d = pts.map((p, i) =>
+      (i === 0 ? "M" : "L") + X(p).toFixed(1) + " " + Y(p[key]).toFixed(1)).join(" ");
+    add("path", { d, fill: "none", stroke: color, "stroke-width": 2.5,
+      "stroke-linejoin": "round", "stroke-linecap": "round" });
+  }
+  el.appendChild(svg);
+}
+
+function renderAll() {
+  const root = $("stateRoot");
+  const content = $("content");
+  root.textContent = "";
+  const inRange = snapshots.filter(s => s.date >= applied.start && s.date <= applied.end);
+  if (inRange.length === 0) {
+    content.hidden = true;
+    const b = document.createElement("div");
+    b.className = "banner";
+    b.textContent = "No snapshots are available in the selected range ("
+      + fmtDate(applied.start) + " to " + fmtDate(applied.end) + ").";
+    const hint = document.createElement("span");
+    hint.className = "hint";
+    hint.textContent = "Available data covers " + fmtDate(snapshots[0].date)
+      + " to " + fmtDate(snapshots[snapshots.length - 1].date)
+      + ". Choose a range that overlaps this period.";
+    b.appendChild(hint);
+    root.appendChild(b);
+    return;
+  }
+  content.hidden = false;
+  const snap = inRange[inRange.length - 1];
+  renderCards(snap);
+  renderChart("chart-materials", "materials", "var(--orange)", inRange);
+  renderChart("chart-past_events", "past_events", "var(--chart-b)", inRange);
+}
+
+function showError(title, hint) {
+  $("content").hidden = true;
+  const root = $("stateRoot");
+  root.textContent = "";
+  const b = document.createElement("div");
+  b.className = "banner error";
+  b.textContent = title;
+  const h = document.createElement("span");
+  h.className = "hint";
+  h.textContent = hint || "";
+  b.appendChild(h);
+  root.appendChild(b);
+}
+
+/* ---- date-range control ---------------------------------------------- */
+const panel = $("rangePanel");
+const btn = $("rangeBtn");
+const preset = $("preset");
+const startIn = $("startDate");
+const endIn = $("endDate");
+const rangeMsg = $("rangeMsg");
+
+function latestDate() { return snapshots[snapshots.length - 1].date; }
+function presetRange() {
+  const latest = latestDate();
+  const [ly, lm, ld] = latest.split("-").map(Number);
+  const latestD = new Date(ly, lm - 1, ld);
+  switch (preset.value) {
+    case "all":
+      return { start: snapshots[0].date, end: latest };
+    case "ytd":
+      return { start: iso(ly, 1, 1), end: latest };
+    case "12m": {
+      const from = new Date(latestD);
+      from.setDate(from.getDate() - 365);
+      return { start: iso(from.getFullYear(), from.getMonth() + 1, from.getDate()), end: latest };
+    }
+    default:
+      return { start: startIn.value, end: endIn.value };
+  }
+}
+function refreshInputsFromPreset() {
+  if (preset.value === "custom") return;
+  const r = presetRange();
+  startIn.value = r.start;
+  endIn.value = r.end;
+}
+function setRangeMessage(msg) {
+  if (msg) { rangeMsg.textContent = msg; rangeMsg.hidden = false; }
+  else { rangeMsg.hidden = true; }
+}
+function openPanel() {
+  panel.hidden = false;
+  btn.setAttribute("aria-expanded", "true");
+  preset.focus();
+}
+function closePanel(refocus) {
+  panel.hidden = true;
+  btn.setAttribute("aria-expanded", "false");
+  setRangeMessage("");
+  if (refocus) btn.focus();
+}
+function applyRange() {
+  const r = preset.value === "custom"
+    ? { start: startIn.value, end: endIn.value }
+    : presetRange();
+  if (!r.start || !r.end) {
+    setRangeMessage("Please choose both a start date and an end date.");
+    return;
+  }
+  if (r.start > r.end) {
+    setRangeMessage("Invalid range: the start date must be on or before the end date.");
+    return;
+  }
+  applied = { start: r.start, end: r.end };
+  $("rangeLabel").textContent = fmtDate(r.start) + " – " + fmtDate(r.end);
+  renderAll();
+  closePanel(true);
+}
+
+preset.addEventListener("change", refreshInputsFromPreset);
+/* Editing a date input makes the selection custom, so Apply honours the
+   typed dates instead of silently re-applying the preset range. */
+startIn.addEventListener("change", () => { preset.value = "custom"; });
+endIn.addEventListener("change", () => { preset.value = "custom"; });
+btn.addEventListener("click", () => {
+  panel.hidden ? openPanel() : closePanel(false);
+});
+$("applyBtn").addEventListener("click", applyRange);
+$("cancelBtn").addEventListener("click", () => closePanel(true));
+panel.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closePanel(true);
+});
+document.addEventListener("click", (e) => {
+  if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) {
+    closePanel(false);
+  }
+});
+
+/* ---- init -------------------------------------------------------------- */
+function loadData() {
+  return fetch("results.json", { cache: "no-store" }).then((res) => {
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return res.json();
+  }).then((data) => {
+    if (!Array.isArray(data)) throw new Error("results.json is not a JSON array");
+    if (data.length === 0) throw new Error("results.json is an empty array");
+    for (const rec of data) {
+      if (typeof rec !== "object" || rec === null) throw new Error("record is not an object");
+      if (typeof rec.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(rec.date)) {
+        throw new Error("record has a missing or invalid date");
+      }
+      for (const key of REQUIRED_KEYS) {
+        if (!(key in rec)) throw new Error("record is missing key: " + key);
+      }
+    }
+    data.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    snapshots = data;
+    startIn.min = endIn.min = snapshots[0].date;
+    startIn.max = endIn.max = snapshots[snapshots.length - 1].date;
+    preset.value = "ytd";
+    refreshInputsFromPreset();
+    applyRange();
+  });
+}
+
+loadData().catch((err) => {
+  window.__dashboardErrors.push("init: " + (err && err.message || err));
+  showError("Could not load dashboard data.",
+    String((err && err.message) || err) +
+    ". Make sure the page is served over HTTP from the public/ directory (e.g. " +
+    "python3 -m http.server --directory public) and that results.json is present and valid.");
+});
+</script>
+</body>
+</html>
