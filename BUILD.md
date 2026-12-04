@@ -1,0 +1,1 @@
+Read WORK3.md and follow all steps, including verification. Use the supplied screenshots and notes as reference material. Report the results of verification, any deviations from the specification, and any outstanding issues.
