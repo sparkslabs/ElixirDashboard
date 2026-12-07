@@ -1,0 +1,30 @@
+[PASS] A1 header matches data.csv exactly  (header=['date', 'Accesses per month (avg)', 'Upcoming events'])
+[PASS] A2 header identical to synthetic data.csv header
+[PASS] A3 row count == 3927 (2016-03-04..2026-12-03 inclusive)  (rows=3927)
+[PASS] A4 dates unique
+[PASS] A5 dates exactly the contiguous daily series start..end
+[PASS] A6 Uptime is '-' on every row
+[PASS] A7 all count cells non-negative integers or '-'; pct 0..100 1dp  (bad=0)
+[PASS] B0 events extract row count  (17878)
+[PASS] B0b events start NULL count == 505 (exploration finding)  (505)
+[PASS] B0c invalid-reference events == 518  (518)
+[PASS] B all 18 check dates match independent recomputation
+[PASS] C1 Past events / Materials / LP / CP / Nodes non-decreasing
+[PASS] C2 Accesses null before 2023-04-01, valued from 2023-04-01
+[PASS] C3 ORCID/dead-link columns null except final day  (final: 402/1307/4221/392)
+[PASS] C4 pct null only on 2016-03-04 (zero denominator)  (['2016-03-04'])
+[PASS] C5 final-day Past+Upcoming == events with valid ref (17360)
+[PASS] C6 final-day Materials == materials rows
+[PASS] C7 final-day dead links <= monitored resources  (events_dead=4221/12788 materials_dead=392/5549)
+[PASS] D1 raw dump block row counts match extracts  ({'events': 17878, 'link_monitors': 21240, 'materials': 11974, 'people': 29703, 'profiles': 7990, 'widget_logs': 195914})
+[PASS] D2 raw scan: final-day Past events == 17105  (raw=17105 csv=17105)
+[PASS] D3 raw scan: final-day Upcoming events == 255  (raw=255 csv=255)
+[PASS] D4 raw scan: events created on 2026-12-03 == 817  (817)
+[PASS] D5 raw scan: final-day dead links match (Event=4221, Material=392)
+[PASS] D6 raw scan: users with ORCID == 402 == feed final day  (raw=402)
+[PASS] D7 raw scan: materials crediting ORCID person == 1307  (raw=1307)
+[PASS] D8 raw scan: Accesses(2023-04-01) == 2640  (raw window count=31680)
+[PASS] E1 results.json object count == feed rows  (3927 vs 3927)
+[PASS] E2 results.json values match data_derived.csv cell-for-cell  (mismatches=0)
+
+checks run: 28, failed: 0

@@ -1,1 +1,8 @@
 *~
+
+# Raw database dumps and per-table extracts: never commit (hard rule 6 —
+# the dump contains personal and potentially sensitive data).
+/tess_redacted.sql
+/tess_redacted-schema.sql
+/tess_work/extracted/
+/tess_work/intermediate/
